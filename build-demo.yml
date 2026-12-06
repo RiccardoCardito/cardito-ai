@@ -1,0 +1,136 @@
+name: Build CARDITO AI Demo
+
+# Fa partire la build ad ogni push su main, su ogni tag "v*", oppure manualmente
+# dalla tab "Actions" -> "Run workflow"
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  workflow_dispatch: {}
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout codice
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build con PyInstaller (Windows)
+        run: |
+          pyinstaller --noconfirm --onefile --windowed `
+            --name "CARDITO-AI-Demo" `
+            --icon "assets/icon.ico" `
+            --add-data "assets;assets" `
+            main.py
+
+      - name: Upload artifact Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARDITO-AI-Demo-Windows
+          path: dist/CARDITO-AI-Demo.exe
+
+  build-macos:
+    runs-on: macos-14   # Apple Silicon
+    steps:
+      - name: Checkout codice
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build con PyInstaller (macOS)
+        run: |
+          pyinstaller --noconfirm --windowed \
+            --name "CARDITO-AI-Demo" \
+            --icon "assets/icon.icns" \
+            --add-data "assets:assets" \
+            main.py
+
+      - name: Crea .dmg
+        run: |
+          brew install create-dmg || true
+          create-dmg \
+            --volname "CARDITO AI Demo" \
+            --app-drop-link 450 150 \
+            "dist/CARDITO-AI-Demo.dmg" \
+            "dist/CARDITO-AI-Demo.app" || \
+          hdiutil create -volname "CARDITO AI Demo" -srcfolder "dist/CARDITO-AI-Demo.app" -ov -format UDZO "dist/CARDITO-AI-Demo.dmg"
+
+      - name: Upload artifact macOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARDITO-AI-Demo-macOS
+          path: dist/CARDITO-AI-Demo.dmg
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout codice
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build con PyInstaller (Linux)
+        run: |
+          pyinstaller --noconfirm --onefile --windowed \
+            --name "CARDITO-AI-Demo" \
+            --icon "assets/icon.png" \
+            --add-data "assets:assets" \
+            main.py
+
+      - name: Prepara struttura AppDir
+        run: |
+          mkdir -p AppDir/usr/bin
+          cp dist/CARDITO-AI-Demo AppDir/usr/bin/
+          cp assets/icon.png AppDir/CARDITO-AI-Demo.png
+          cat > AppDir/CARDITO-AI-Demo.desktop << 'EOF'
+          [Desktop Entry]
+          Name=CARDITO AI Demo
+          Exec=CARDITO-AI-Demo
+          Icon=CARDITO-AI-Demo
+          Type=Application
+          Categories=Utility;
+          EOF
+
+      - name: Scarica appimagetool
+        run: |
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool
+
+      - name: Crea AppImage
+        run: |
+          ./appimagetool AppDir dist/CARDITO-AI-Demo.AppImage
+
+      - name: Upload artifact Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARDITO-AI-Demo-Linux
+          path: dist/CARDITO-AI-Demo.AppImage
