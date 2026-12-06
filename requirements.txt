@@ -1,0 +1,8 @@
+torch
+diffusers
+transformers
+accelerate
+safetensors
+Pillow
+pypdf
+python-docx
